@@ -17,13 +17,15 @@ import IndustrialKit
     
     @Published var entities_loaded = false
     
+    public var document_url: URL?
+    
     init()
     {
         // make_preview()
         // make_contents()
     }
     
-    func document_view(_ document: STCDocument, _ bookmark_url: URL? = nil, _ completion: @escaping () -> Void = {})
+    func document_view(_ document: STCDocument, _ document_url: URL? = nil, _ completion: @escaping () -> Void = {})
     {
         self.package_info = document.package_info
         
@@ -35,7 +37,10 @@ import IndustrialKit
         self.part_modules = document.part_modules
         self.changer_modules = document.changer_modules
         
-        load_external_entities
+        self.document_url = document_url
+        
+        self.entity_list = document.entity_list
+        load_external_entities(document: document)
         {
             Task
             { @MainActor in
@@ -43,29 +48,92 @@ import IndustrialKit
                 completion()
             }
         }
+    }
+    
+    func load_external_entities(document: STCDocument, _ completion: @escaping () -> Void = {})
+    {
+        //self.entity_list = document.entity_list
         
-        self.entities_wrapper = document.entities_wrapper
+        //document.package_bookmark_url = self.package_bookmark_url
         
-        func load_external_entities(_ completion: @escaping () -> Void = {})
+        Task
         {
-            Task
+            if let folder_bookmark = get_bookmark(url: document_url) //bookmark_url)
             {
-                if let folder_bookmark = get_bookmark(url: bookmark_url)
+                if let loaded_entities = await deferred_entity_import(folder_bookmark: folder_bookmark) //document.deferred_scene_import(folder_bookmark: folder_bookmark)
                 {
-                    if let loaded_entities = await document.deferred_scene_import(folder_bookmark: folder_bookmark)
+                    await MainActor.run
                     {
-                        await MainActor.run
+                        self.entity_items = loaded_entities
+                    }
+                }
+            }
+            
+            await MainActor.run
+            {
+                completion()
+            }
+        }
+        
+        func deferred_entity_import(folder_bookmark: Data) async -> [EntityItem]?
+        {
+            var entity_items = [EntityItem]()
+            
+            //guard let file_wrappers = entities_wrapper?.fileWrappers else { return nil }
+            //print(entities_wrapper)
+            
+            var is_stale = false
+            guard let folder_url = try? URL(
+                resolvingBookmarkData: folder_bookmark,
+                bookmarkDataIsStale: &is_stale
+            ), !is_stale
+            else
+            {
+                return nil
+            }
+            
+            guard folder_url.startAccessingSecurityScopedResource() else { return nil }
+            
+            defer { folder_url.stopAccessingSecurityScopedResource() }
+            
+            await withTaskGroup(of: EntityItem?.self)
+            { group in
+                for entity_file_name in entity_list // Entity files
+                {
+                    group.addTask
+                    {
+                        do
                         {
-                            self.entity_items = loaded_entities
+                            let entity_url = folder_url
+                                .appendingPathComponent("Components")
+                                .appendingPathComponent("Assets")
+                                .appendingPathComponent(entity_file_name)
+                            
+                            let entity = try await Entity(contentsOf: entity_url)
+                            
+                            let name = URL(fileURLWithPath: entity_file_name)
+                                .lastPathComponent
+                            
+                            return EntityItem(name: name, entity: entity, source_url: entity_url)
+                        }
+                        catch
+                        {
+                            print("\(entity_file_name): \(error)")
+                            return nil
                         }
                     }
                 }
                 
-                await MainActor.run
+                for await result in group
                 {
-                    completion()
+                    if let item = result
+                    {
+                        entity_items.append(item)
+                    }
                 }
             }
+            
+            return entity_items
         }
     }
     
@@ -90,6 +158,58 @@ import IndustrialKit
         }
     }
     
+    func import_entities(from urls: [URL], document: STCDocument, _ completion: @escaping () -> Void = {}) // Entities adding to package
+    {
+        //entity_list = urls.map { $0.lastPathComponent }
+        
+        Task
+        {
+            // Components assets folder
+            guard let assets_url = document_url?
+                .appendingPathComponent("Components", isDirectory: true)
+                .appendingPathComponent("Assets", isDirectory: true)
+                    else { return }
+            
+            if !FileManager.default.fileExists(atPath: assets_url.path)
+            {
+                try FileManager.default.createDirectory(
+                    at: assets_url,
+                    withIntermediateDirectories: true
+                )
+            }
+            
+            // USDZ files import from urls to entities
+            for url in urls
+            {
+                let destination_url = assets_url.appendingPathComponent(url.lastPathComponent)
+                
+                do
+                {
+                    if FileManager.default.fileExists(atPath: destination_url.path)
+                    {
+                        try FileManager.default.removeItem(at: destination_url)
+                    }
+                    try FileManager.default.copyItem(at: url, to: destination_url)
+                    
+                    entity_list.append(url.lastPathComponent)
+                }
+                catch
+                {
+                    print(error.localizedDescription)
+                }
+            }
+            
+            await MainActor.run
+            {
+                load_external_entities(document: document)
+                {
+                    completion()
+                }
+                //completion()
+            }
+        }
+    }
+    
     // MARK: - Components handling
     // Imported files
     @Published var image_items = [ImageItem]()
@@ -98,6 +218,7 @@ import IndustrialKit
     @Published var listing_items = [ListingItem]()
     public var listing_item_names: [String] { listing_items.map { $0.name } }
     
+    @Published var entity_list = [String]()
     @Published var entity_items = [EntityItem]()
     public var entity_item_names: [String] { entity_items.map { $0.name } }
     
@@ -482,58 +603,21 @@ import IndustrialKit
         func make_assets_folder(url: URL) throws
         {
             guard let entity_file_name =
-                (module as? RobotModule)?.entity_file_name ??
-                (module as? ToolModule)?.entity_file_name ??
-                (module as? PartModule)?.entity_file_name
-            else { return }
-            
-            guard let entity_file_item =
-                entity_items.first(where: { $0.name == entity_file_name })
-            else { return }
-            
-            guard let scene_files = entities_wrapper?.fileWrappers else { return }
+                    (module as? RobotModule)?.entity_file_name ??
+                    (module as? ToolModule)?.entity_file_name ??
+                    (module as? PartModule)?.entity_file_name,
+                  let entity_file_item = entity_items.first(where: { $0.name == entity_file_name }),
+                  let source_url = entity_file_item.source_url
+                    else { return }
             
             let destination_url = url.appendingPathComponent("Scene.usdz")
             
-            if let source_url = entity_file_item.source_url
+            if FileManager.default.fileExists(atPath: destination_url.path)
             {
-                try FileManager.default.copyItem(at: source_url, to: destination_url) // External imported
-            }
-            else
-            {
-                let wrapper_key = entity_file_item.name.hasSuffix(".usdz") ? entity_file_item.name : entity_file_item.name + ".usdz"
-                
-                if let wrapper = scene_files[wrapper_key],
-                   let data = wrapper.regularFileContents
-                {
-                    try data.write(to: destination_url) // From STC package
-                }
-                else
-                {
-                    //print("Warning: entity \(entity_file_item.name) not found in Assets and has no source_url")
-                }
+                try FileManager.default.removeItem(at: destination_url)
             }
             
-            /*let file_name_with_ext =
-                entity_file_item.name.hasSuffix(".usdz")
-                ? entity_file_item.name
-                : entity_file_item.name + ".usdz"
-            
-            let destination_url = url.appendingPathComponent(file_name_with_ext)
-            
-            if let source_url = entity_file_item.source_url
-            {
-                try FileManager.default.copyItem(at: source_url, to: destination_url) // External imorted
-            }
-            else if let wrapper = scene_files[file_name_with_ext],
-                    let data = wrapper.regularFileContents
-            {
-                try data.write(to: destination_url) // From STC package
-            }
-            else
-            {
-                //print("Warning: entity \(entity_file_item.name) not found in Assets and has no source_url")
-            }*/
+            try FileManager.default.copyItem(at: source_url, to: destination_url)
         }
         
         func make_module_folder(_ folder_name: String, module_url: URL, module_name: String) throws -> URL

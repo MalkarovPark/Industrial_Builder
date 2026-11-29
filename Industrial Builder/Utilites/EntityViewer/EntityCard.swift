@@ -84,6 +84,8 @@ struct EntityCard<Content: View>: View
     private func delete_scene()
     {
         base_stc.entity_items.removeAll { $0 == entity_item }
+        base_stc.entity_list.removeAll { $0 == entity_item.name }
+        
         document_handler.update_entities()
     }
 }

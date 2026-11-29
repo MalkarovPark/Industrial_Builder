@@ -15,6 +15,8 @@ import IndustrialKitUI
 // MARK: - EntityListView
 struct EntityListView: View
 {
+    @Binding var document: STCDocument
+    
     @EnvironmentObject var base_stc: StandardTemplateConstruct
     @EnvironmentObject var document_handler: DocumentUpdateHandler
     
@@ -182,48 +184,43 @@ struct EntityListView: View
         }
         
         return result
-    }
-    
-    private func load_file_url_data(from provider: NSItemProvider) async throws -> Data
-    {
-        try await withCheckedThrowingContinuation
-        { continuation in
-            provider.loadDataRepresentation(
-                forTypeIdentifier: UTType.fileURL.identifier
-            )
-            { data, error in
-                
-                if let error = error
-                {
-                    continuation.resume(throwing: error)
-                    return
-                }
-                
-                guard let data = data
-                else
-                {
-                    continuation.resume(
-                        throwing: NSError(
-                            domain: "DropError",
-                            code: -1
+        
+        func load_file_url_data(from provider: NSItemProvider) async throws -> Data
+        {
+            try await withCheckedThrowingContinuation
+            { continuation in
+                provider.loadDataRepresentation(
+                    forTypeIdentifier: UTType.fileURL.identifier
+                )
+                { data, error in
+                    
+                    if let error = error
+                    {
+                        continuation.resume(throwing: error)
+                        return
+                    }
+                    
+                    guard let data = data
+                    else
+                    {
+                        continuation.resume(
+                            throwing: NSError(
+                                domain: "DropError",
+                                code: -1
+                            )
                         )
-                    )
-                    return
+                        return
+                    }
+                    
+                    continuation.resume(returning: data)
                 }
-                
-                continuation.resume(returning: data)
             }
         }
     }
     
     private func load_entities(from urls: [URL]) async
     {
-        for url in urls
-        {
-            await handle_file_sequential(url: url)
-        }
-        
-        await MainActor.run
+        base_stc.import_entities(from: urls, document: document)
         {
             document_handler.update_entities()
         }
@@ -309,7 +306,7 @@ struct EntityListView: View
 
 #Preview
 {
-    EntityListView()
+    EntityListView(document: .constant(STCDocument()))
         .environmentObject(StandardTemplateConstruct())
         .environmentObject(DocumentUpdateHandler())
 }

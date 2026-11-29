@@ -10,6 +10,8 @@ import IndustrialKitUI
 
 struct ComponentsView: View
 {
+    @Binding var document: STCDocument
+    
     @EnvironmentObject var app_state: AppState
     @EnvironmentObject var base_stc: StandardTemplateConstruct
     
@@ -25,7 +27,7 @@ struct ComponentsView: View
                 {
                     LazyVGrid(columns: columns, spacing: 24)
                     {
-                        NavigationLink(destination: EntityListView())
+                        NavigationLink(destination: EntityListView(document: $document))
                         {
                             BoxCard(title: "Entities", subtitle: numeral_endings(base_stc.entity_items.count, word: "item"), color: Color(hex: "4DDD76"), symbol_name: "cube", symbol_size: 80)
                         }
@@ -55,7 +57,7 @@ struct ComponentsView: View
 
 #Preview
 {
-    ComponentsView()
+    ComponentsView(document: .constant(STCDocument()))
         .environmentObject(StandardTemplateConstruct())
         .environmentObject(AppState())
 }

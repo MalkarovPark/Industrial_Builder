@@ -25,7 +25,7 @@ class DocumentUpdateHandler: ObservableObject
     @Published var update_changers_document_notify = true
     
     // For drop
-    @Published var drop_update_entities_document_notify = 0
+    //@Published var drop_update_entities_document_notify = 0
     @Published var drop_update_images_document_notify = 0
     @Published var drop_update_listings_document_notify = 0
     
@@ -42,7 +42,7 @@ class DocumentUpdateHandler: ObservableObject
     public func update_changers() { update_changers_document_notify.toggle() }
     
     // For drop
-    public func drop_update_entities() { drop_update_entities_document_notify = (drop_update_entities_document_notify + 1) % 5 }
+    //public func drop_update_entities() { drop_update_entities_document_notify = (drop_update_entities_document_notify + 1) % 5 }
     public func drop_update_images() { drop_update_images_document_notify = (drop_update_images_document_notify + 1) % 5 }
     public func drop_update_listings() { drop_update_listings_document_notify = (drop_update_listings_document_notify + 1) % 5 }
 }
@@ -60,8 +60,6 @@ struct DocumentUpdateModifier: ViewModifier
             .onChange(of: document_handler.update_info_document_notify)
             { _, _ in
                 document.package_info = base_stc.package_info
-                //document.package_info.description = base_stc.package_info.description
-                //document.package_info.build_modules_lists = base_stc.package_info.build_modules_lists
                 update_deferred_import()
             }
             
@@ -108,10 +106,10 @@ struct DocumentUpdateModifier: ViewModifier
             }
             
             // Drop
-            .onChange(of: document_handler.drop_update_entities_document_notify)
+            /*.onChange(of: document_handler.drop_update_entities_document_notify)
             { _, _ in
                 update_deferred_import()
-            }
+            }*/
             .onChange(of: document_handler.drop_update_images_document_notify)
             { _, _ in
                 update_deferred_import()
@@ -128,7 +126,10 @@ struct DocumentUpdateModifier: ViewModifier
     {
         document.image_items = base_stc.image_items
         
+        document.document_url = base_stc.document_url
+        document.entity_list = base_stc.entity_list
+        
         //STCDocument.new_entities_names = base_stc.entities.map { $0.name } // If that data was deferred imported
-        document.entity_items = base_stc.entity_items//.map { $0.entity } // document.entities = base_stc.entities.map(\.entity)
+        //document.entity_items = base_stc.entity_items//.map { $0.entity } // document.entities = base_stc.entities.map(\.entity)
     }
 }

@@ -21,9 +21,11 @@ struct STCDocument: FileDocument
 {
     var package_info = STCPackageInfo()
     
-    var entity_items = [EntityItem]()
     var image_items = [ImageItem]()
     var listing_items = [ListingItem]()
+    
+    var entity_list = [String]()
+    var entity_items = [EntityItem]()
     
     var robot_modules = [RobotModule]()
     var tool_modules = [ToolModule]()
@@ -31,7 +33,7 @@ struct STCDocument: FileDocument
     var changer_modules = [ChangerModule]()
     
     // MARK: Prepared scene cache
-    var entities_data = [String: Data]()
+    //var entities_data = [String: Data]()
     
     static var readableContentTypes = [UTType.stc_document]
     
@@ -82,7 +84,6 @@ struct STCDocument: FileDocument
                 {
                     package_info = STCPackageInfo()
                 }
-                //package_info = try! JSONDecoder().decode(STCPackageInfo.self, from: data)
             }
             
             func json_decode<T: Decodable>(_ wrapper: FileWrapper, type: T.Type) -> T?
@@ -179,29 +180,45 @@ struct STCDocument: FileDocument
                 {
                     guard let file_wrappers = wrapper.fileWrappers else { return }
                     
-                    entities_wrapper = wrapper
-                    entity_file_names.removeAll()
-                    
                     for (_, file_wrapper) in file_wrappers
                     {
                         guard let filename = file_wrapper.filename else { continue }
                         
-                        // MARK: USDZ
-                        if filename.lowercased().hasSuffix(".usdz")
+                        // MARK: Entities
+                        if file_wrapper.filename == entity_list_filename
                         {
-                            entity_file_names.append(URL(fileURLWithPath: filename).deletingPathExtension().lastPathComponent)
+                            entity_list_process(file_wrapper)
                         }
+                        /*else
+                        {
+                            if filename.lowercased().hasSuffix(".usdz")
+                            {
+                                entity_list.append(URL(fileURLWithPath: filename).deletingPathExtension().lastPathComponent)
+                            }
+                        }*/
                         
                         // MARK: Images
-                        let image_extensions = ["png", "jpg", "jpeg", "gif", "bmp", "tiff", "webp"]
-                        
-                        if image_extensions.contains(where: filename.lowercased().hasSuffix)
+                        if ["png", "jpg", "jpeg", "gif", "bmp", "tiff", "webp"].contains(where: filename.lowercased().hasSuffix)
                         {
                             if let data = file_wrapper.regularFileContents,
                                let image = UIImage(data: data)
                             {
                                 image_items.append(ImageItem(name: filename, image: image))
                             }
+                        }
+                    }
+                    
+                    func entity_list_process(_ wrapper: FileWrapper)
+                    {
+                        guard let data = wrapper.regularFileContents else { return }
+                        
+                        do
+                        {
+                            entity_list = try JSONDecoder().decode([String].self, from: data)
+                        }
+                        catch
+                        {
+                            entity_list = [String]()
                         }
                     }
                 }
@@ -224,111 +241,36 @@ struct STCDocument: FileDocument
         }
     }
     
-    var scene_folder_adress = String()
-    var entities_wrapper: FileWrapper?
-    
-    public func deferred_scene_import(folder_bookmark: Data) async -> [EntityItem]?
-    {
-        var entity_items = [EntityItem]()
-        
-        guard let file_wrappers = entities_wrapper?.fileWrappers else
-        {
-            return nil
-        }
-        
-        var is_stale = false
-        guard let folder_url = try? URL(
-            resolvingBookmarkData: folder_bookmark,
-            bookmarkDataIsStale: &is_stale
-        ),
-              !is_stale
-        else
-        {
-            return nil
-        }
-        
-        guard folder_url.startAccessingSecurityScopedResource()
-        else
-        {
-            return nil
-        }
-        
-        defer
-        {
-            folder_url.stopAccessingSecurityScopedResource()
-        }
-        
-        await withTaskGroup(of: EntityItem?.self)
-        { group in
-            for (_, file_wrapper) in file_wrappers
-            {
-                if let filename = file_wrapper.filename,
-                   filename.hasSuffix(".usdz")
-                {
-                    //let scene_url = folder_url.appendingPathComponent(filename)
-                    
-                    group.addTask
-                    {
-                        do
-                        {
-                            let scene_url = folder_url
-                                .appendingPathComponent("Components")
-                                .appendingPathComponent("Assets")
-                                .appendingPathComponent(filename)
-                            
-                            let entity = try await Entity(contentsOf: scene_url)
-                            
-                            let name = URL(fileURLWithPath: filename)
-                                .lastPathComponent
-                            
-                            return EntityItem(name: name, entity: entity)
-                        }
-                        catch
-                        {
-                            //print("\(filename): \(error)")
-                            return nil
-                        }
-                    }
-                }
-            }
-            
-            for await result in group
-            {
-                if let item = result
-                {
-                    entity_items.append(item)
-                }
-            }
-        }
-        
-        return entity_items
-    }
-    
-    var entity_file_names = [String]() // For deferred import
+    //var scene_folder_adress = String()
     
     var listing_file_names = [String]()
     
     // MARK: - Export
+    let package_ingo_filename = "PkgInfo"
+    let entity_list_filename = "Entities"
+    
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper
     {
-        let data = try build_document_data()
+        guard document_url != nil else {
+            throw NSError(
+                domain: "DocumentError",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Document url is empty"]
+            )
+        }
+        
+        let data = try JSONEncoder().encode(package_info)
         let json_file_wrapper = FileWrapper(regularFileWithContents: data)
-        let package_filename = "PkgInfo"
-        json_file_wrapper.filename = package_filename
+        json_file_wrapper.filename = package_ingo_filename
         
         let modules_wrapper = try build_modules_file_wrapper()
         let components_wrapper = try build_components_file_wrapper()
         
         return FileWrapper(directoryWithFileWrappers: [
-            package_filename: json_file_wrapper,
+            package_ingo_filename: json_file_wrapper,
             "Modules": modules_wrapper,
             "Components": components_wrapper
         ])
-    }
-    
-    private func build_document_data() throws -> Data
-    {
-        return try JSONEncoder().encode(package_info)
     }
     
     func build_modules_file_wrapper() throws -> FileWrapper
@@ -363,6 +305,8 @@ struct STCDocument: FileDocument
         return FileWrapper(directoryWithFileWrappers: file_wrappers)
     }
     
+    var document_url: URL?
+    
     func build_components_file_wrapper() throws -> FileWrapper
     {
         var file_wrappers = [String: FileWrapper]()
@@ -374,36 +318,38 @@ struct STCDocument: FileDocument
         {
             var file_wrappers = [String: FileWrapper]()
             
-            guard let scene_files = entities_wrapper?.fileWrappers else { return FileWrapper(directoryWithFileWrappers: [:]) }
-            
-            for entity_item in entity_items
+            // Entitities
+            if !entity_list.isEmpty
             {
-                let file_name_with_ext = entity_item.name.hasSuffix(".usdz") ? entity_item.name : entity_item.name + ".usdz"
-                
-                if let source_url = entity_item.source_url
+                do // Entity files list
                 {
-                    // New file to package
+                    let file_name = entity_list_filename
+                    let file_wrapper = FileWrapper(regularFileWithContents: try JSONEncoder().encode(entity_list))
+                    file_wrapper.filename = file_name
+                    file_wrapper.preferredFilename = file_name
+                    
+                    file_wrappers[file_name] = file_wrapper
+                }
+                catch {}
+                
+                for entity_file_name in entity_list // Entity files
+                {
                     do
                     {
-                        let data = try Data(contentsOf: source_url)
-                        let wrapper = FileWrapper(regularFileWithContents: data)
-                        wrapper.filename = file_name_with_ext
-                        wrapper.preferredFilename = file_name_with_ext
-                        file_wrappers[file_name_with_ext] = wrapper
+                        guard let scene_url = document_url?
+                            .appendingPathComponent("Components")
+                            .appendingPathComponent("Assets")
+                            .appendingPathComponent(entity_file_name)
+                                else { continue }
+                        
+                        let data = try Data(contentsOf: scene_url) // document_url//source_url)
+                        let file_wrapper = FileWrapper(regularFileWithContents: data)
+                        file_wrapper.filename = entity_file_name
+                        file_wrapper.preferredFilename = entity_file_name
+                        
+                        file_wrappers[entity_file_name] = file_wrapper
                     }
-                    catch
-                    {
-                        //print("Failed to include new entity \(entity_item.name): \(error)")
-                    }
-                }
-                else if let wrapper = scene_files[file_name_with_ext]
-                {
-                    // File from package
-                    file_wrappers[file_name_with_ext] = wrapper
-                }
-                else
-                {
-                    //print("Warning: entity \(entity_item.name) not found in Assets and has no source_url")
+                    catch {}
                 }
             }
             

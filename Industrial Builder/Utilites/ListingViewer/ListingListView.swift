@@ -153,9 +153,12 @@ struct ListingListView: View
                             {
                                 return
                             }
-                            base_stc.listing_items.append(ListingItem(name: String(file_name.split(separator: ".").first!), text: text))
                             
-                            document_handler.drop_update_listings()
+                            DispatchQueue.main.async
+                            {
+                                base_stc.listing_items.append(ListingItem(name: String(file_name.split(separator: ".").first!), text: text))
+                                document_handler.drop_update_listings()
+                            }
                         }
                     }
                 }

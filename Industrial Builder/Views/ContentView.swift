@@ -30,9 +30,6 @@ struct ContentView: View
             .onAppear
             {
                 base_stc.document_view(document, document_url)
-                {
-                    document.entity_items = base_stc.entity_items
-                }
             }
             .modifier(DocumentUpdateModifier(document: $document, base_stc: base_stc))
             .environmentObject(document_handler)
@@ -70,7 +67,7 @@ struct Sidebar: View
                         #if os(macOS)
                         DisclosureGroup(isExpanded: $components_section_expanded)
                         {
-                            ComponentsSidebarGroup()
+                            ComponentsSidebarGroup(document: $document)
                         }
                         label:
                         {
@@ -90,7 +87,7 @@ struct Sidebar: View
                         #else
                         Section(isExpanded: $components_section_expanded)
                         {
-                            ComponentsSidebarGroup()
+                            ComponentsSidebarGroup(document: $document)
                         }
                         header:
                         {
@@ -189,7 +186,7 @@ struct Sidebar: View
                 PackageView(document: $document)
                     .modifier(WindowFramer())
             case .ComponentsView:
-                ComponentsView()
+                ComponentsView(document: $document)
                     .modifier(WindowFramer())
             case .ModulesView:
                 ModulesView()
@@ -221,11 +218,12 @@ struct Sidebar: View
 
 struct ComponentsSidebarGroup: View
 {
+    @Binding var document: STCDocument
     @EnvironmentObject var base_stc: StandardTemplateConstruct
     
     var body: some View
     {
-        NavigationLink(destination: EntityListView().modifier(WindowFramer()))
+        NavigationLink(destination: EntityListView(document: $document).modifier(WindowFramer()))
         {
             Label("Entities", systemImage: "cube")
                 .badge(base_stc.entity_items.count)
