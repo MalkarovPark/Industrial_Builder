@@ -35,7 +35,17 @@ struct ModulesTile: View
             if stc.any_modules_avaliable
             {
                 ModuleSelector(stc: stc, on_update: on_update)
-                .overlay(alignment: .bottomLeading)
+                .background(alignment: .bottomTrailing)
+                {
+                    Text("Modules")
+                        //.font(.system(size: 20))
+                        .font(.system(size: 20, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                        .padding(.trailing, 16)
+                        .padding(.bottom, 10)
+                        //.padding(10)
+                }
+                /*.overlay(alignment: .bottomLeading)
                 {
                     Text("Modules")
                         .font(.system(size: 18, design: .rounded))
@@ -44,13 +54,13 @@ struct ModulesTile: View
                         .background(.bar)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .padding(10)
-                }
+                }*/
             }
             else
             {
                 Text("No Modules")
-                    .font(.title2)
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 32, design: .rounded))
+                    .foregroundStyle(.quinary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

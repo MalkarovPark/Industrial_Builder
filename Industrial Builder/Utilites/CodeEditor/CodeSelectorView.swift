@@ -301,17 +301,19 @@ struct BottomToolbarModifier: ViewModifier
 
 #Preview
 {
+    ZStack
+    {
+        CodeTileView(name: "Listing", symbol_name: "text.justify.left") {}
+            .frame(width: 64, height: 64)
+    }
+    .padding()
+}
+
+#Preview
+{
     CodeSelectorView(is_presented: .constant(true))
     { _ in
         
     }
     .environmentObject(StandardTemplateConstruct())
-}
-
-#Preview
-{
-    ZStack
-    {
-        CodeTileView(name: "Listing", symbol_name: "text.justify.left") {}
-    }
 }
