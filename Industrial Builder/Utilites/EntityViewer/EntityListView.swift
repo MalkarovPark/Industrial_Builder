@@ -128,7 +128,10 @@ struct EntityListView: View
             Task
             {
                 let urls = await extract_urls(from: providers)
-                await load_entities(from: urls)
+                await base_stc.load_entities(from: urls, to: document)
+                {
+                    document_handler.update_entities()
+                }
             }
             
             return true
@@ -149,7 +152,10 @@ struct EntityListView: View
                 case .success(let urls):
                     Task
                     {
-                        await load_entities(from: urls)
+                        await base_stc.load_entities(from: urls, to: document)
+                        {
+                            document_handler.update_entities()
+                        }
                     }
                 case .failure(let error):
                     break //print("Import error:", error.localizedDescription)
@@ -215,14 +221,6 @@ struct EntityListView: View
                     continuation.resume(returning: data)
                 }
             }
-        }
-    }
-    
-    private func load_entities(from urls: [URL]) async
-    {
-        base_stc.import_entities(from: urls, document: document)
-        {
-            document_handler.update_entities()
         }
     }
     

@@ -40,7 +40,7 @@ import IndustrialKit
         self.document_url = document_url
         
         self.entity_list = document.entity_list
-        load_external_entities(document: document)
+        load_package_entities(document: document)
         {
             Task
             { @MainActor in
@@ -50,17 +50,15 @@ import IndustrialKit
         }
     }
     
-    func load_external_entities(document: STCDocument, _ completion: @escaping () -> Void = {})
+    func load_package_entities(document: STCDocument, _ completion: @escaping () -> Void = {})
     {
-        //self.entity_list = document.entity_list
-        
-        //document.package_bookmark_url = self.package_bookmark_url
-        
         Task
         {
             if let folder_bookmark = get_bookmark(url: document_url) //bookmark_url)
             {
-                if let loaded_entities = await deferred_entity_import(folder_bookmark: folder_bookmark) //document.deferred_scene_import(folder_bookmark: folder_bookmark)
+                missed_entities_append(from: folder_bookmark) // If entities in package but not in entity list
+                
+                if let loaded_entities = await deferred_entity_import(from: folder_bookmark) //document.deferred_scene_import(folder_bookmark: folder_bookmark)
                 {
                     await MainActor.run
                     {
@@ -75,7 +73,45 @@ import IndustrialKit
             }
         }
         
-        func deferred_entity_import(folder_bookmark: Data) async -> [EntityItem]?
+        func missed_entities_append(from folder_bookmark: Data) // ... to entities list for deferred import
+        {
+            var is_stale = false
+            guard let folder_url = try? URL(
+                resolvingBookmarkData: folder_bookmark,
+                bookmarkDataIsStale: &is_stale
+            ), !is_stale
+            else { return }
+            
+            guard folder_url.startAccessingSecurityScopedResource() else { return }
+            
+            defer { folder_url.stopAccessingSecurityScopedResource() }
+            
+            do
+            {
+                let entity_url = folder_url
+                    .appendingPathComponent("Components")
+                    .appendingPathComponent("Assets")
+                
+                let usdz_files: [String] = try FileManager.default
+                    .contentsOfDirectory(at: entity_url, includingPropertiesForKeys: nil)
+                    .filter { $0.pathExtension.lowercased() == "usdz" }
+                    .map(\.lastPathComponent)
+                
+                let existing = Set(entity_list)
+                entity_list.append(contentsOf: usdz_files.filter { !existing.contains($0) })
+                
+                //var existing = Set(entity_list)
+                //for file in usdz_files where existing.insert(file).inserted { entity_list.append(file) }
+                
+                print(usdz_files)
+            }
+            catch
+            {
+                return
+            }
+        }
+        
+        func deferred_entity_import(from folder_bookmark: Data) async -> [EntityItem]?
         {
             var entity_items = [EntityItem]()
             
@@ -158,7 +194,7 @@ import IndustrialKit
         }
     }
     
-    func import_entities(from urls: [URL], document: STCDocument, _ completion: @escaping () -> Void = {}) // Entities adding to package
+    func load_entities(from urls: [URL], to document: STCDocument, _ completion: @escaping () -> Void = {}) async // Entities adding to package by UI
     {
         //entity_list = urls.map { $0.lastPathComponent }
         
@@ -178,10 +214,16 @@ import IndustrialKit
                 )
             }
             
-            // USDZ files import from urls to entities
+            // USDZ files copying from urls to package assets folder
             for url in urls
             {
-                let destination_url = assets_url.appendingPathComponent(url.lastPathComponent)
+                let unique_name_url = url.deletingLastPathComponent().appendingPathComponent( // Unique file name
+                    unique_name(
+                        for: url.deletingPathExtension().lastPathComponent,
+                        in: entity_list.map { ($0 as NSString).deletingPathExtension }) + (url.pathExtension.isEmpty ? "" : ".\(url.pathExtension)")
+                )
+                
+                let destination_url = assets_url.appendingPathComponent(unique_name_url.lastPathComponent) //(url.lastPathComponent)
                 
                 do
                 {
@@ -191,7 +233,7 @@ import IndustrialKit
                     }
                     try FileManager.default.copyItem(at: url, to: destination_url)
                     
-                    entity_list.append(url.lastPathComponent)
+                    entity_list.append(unique_name_url.lastPathComponent) // (url.lastPathComponent)
                 }
                 catch
                 {
@@ -199,9 +241,10 @@ import IndustrialKit
                 }
             }
             
+            // Load entities from package assets folder
             await MainActor.run
             {
-                load_external_entities(document: document)
+                load_package_entities(document: document)
                 {
                     completion()
                 }
