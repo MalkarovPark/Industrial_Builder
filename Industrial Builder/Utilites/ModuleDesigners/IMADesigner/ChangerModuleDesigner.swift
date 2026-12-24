@@ -19,7 +19,8 @@ struct ChangerModuleDesigner: View
     
     @State private var registers: [Float] = [Float](repeating: 0, count: 64)
     
-    @State private var inspector_presented = false
+    //@State private var inspector_presented = false
+    @AppStorage("InspectorPresented") private var inspector_presented: Bool = false
     
     @State private var registers_count_presented = false
     
@@ -44,14 +45,14 @@ struct ChangerModuleDesigner: View
             .padding(7.8)
             .ignoresSafeArea(edges: .bottom)
         }
-        .onAppear
+        /*.onAppear
         {
             #if os(macOS) || os(visionOS)
             inspector_presented = true
             #else
             if horizontal_size_class != .compact { inspector_presented = true }
             #endif
-        }
+        }*/
         .inspector(isPresented: $inspector_presented)
         {
             #if os(macOS) || os(visionOS)

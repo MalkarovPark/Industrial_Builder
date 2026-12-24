@@ -65,7 +65,7 @@ struct ToolModulesView: View
             {
                 Button
                 {
-                    base_stc.tool_modules.append(ToolModule(new_name: unique_name(for: "Tool", in: base_stc.tool_module_names)))
+                    base_stc.make_tool_module("Tool")
                     document_handler.update_tools()
                 }
                 label:

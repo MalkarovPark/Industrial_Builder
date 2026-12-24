@@ -19,7 +19,8 @@ struct PartModuleDesigner: View
     @EnvironmentObject var base_stc: StandardTemplateConstruct
     @EnvironmentObject var document_handler: DocumentUpdateHandler
     
-    @State private var inspector_presented = false
+    //@State private var inspector_presented = false
+    @AppStorage("InspectorPresented") private var inspector_presented: Bool = false
     
     @State private var entity_selector_presented = false
     @State private var is_pan = false
@@ -64,14 +65,14 @@ struct PartModuleDesigner: View
             }
         }
         .animation(.spring(), value: module.entity_file_name != nil)
-        .onAppear
+        /*.onAppear
         {
             #if os(macOS) || os(visionOS)
             inspector_presented = true
             #else
             if horizontal_size_class != .compact { inspector_presented = true }
             #endif
-        }
+        }*/
         .sheet(isPresented: $entity_selector_presented)
         {
             EntitySelectorView(is_presented: $entity_selector_presented)

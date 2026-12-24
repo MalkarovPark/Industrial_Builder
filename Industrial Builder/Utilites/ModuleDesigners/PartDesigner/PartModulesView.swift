@@ -65,7 +65,7 @@ struct PartModulesView: View
             {
                 Button
                 {
-                    base_stc.part_modules.append(PartModule(new_name: unique_name(for: "Part", in: base_stc.part_module_names)))
+                    base_stc.make_part_module("Part")
                     document_handler.update_parts()
                 }
                 label:

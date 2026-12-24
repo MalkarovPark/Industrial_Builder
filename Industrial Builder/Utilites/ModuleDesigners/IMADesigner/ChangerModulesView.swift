@@ -63,7 +63,7 @@ struct ChangerModulesView: View
             {
                 Button
                 {
-                    base_stc.changer_modules.append(ChangerModule(external_name: unique_name(for: "Changer", in: base_stc.changer_module_names)))
+                    base_stc.make_changer_module("Changer")
                     document_handler.update_changers()
                 }
                 label:

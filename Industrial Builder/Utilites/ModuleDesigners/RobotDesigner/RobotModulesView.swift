@@ -65,7 +65,7 @@ struct RobotModulesView: View
             {
                 Button
                 {
-                    base_stc.robot_modules.append(RobotModule(new_name: unique_name(for: "Robot", in: base_stc.robot_module_names)))
+                    base_stc.make_robot_module("Robot")
                     document_handler.update_robots()
                 }
                 label:

@@ -92,7 +92,7 @@ struct ExportTile: View
                     case .success(let urls):
                         if let url = urls.first
                         {
-                            stc.export_modules(list: stc.package_info.build_modules_list, to: url, option: external_export_option)
+                            stc.export_modules(to: url, option: external_export_option)
                         }
                     case .failure(let error):
                         //print(error.localizedDescription)

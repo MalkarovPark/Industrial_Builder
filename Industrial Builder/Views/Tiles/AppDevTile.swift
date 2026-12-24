@@ -180,9 +180,8 @@ struct AppDevTile: View
                                     let file_name = url.lastPathComponent
                                     let folder_url = url.deletingLastPathComponent()
                                     
-                                    stc.make_industrial_project(
+                                    stc.make_industrial_app_project(
                                         name: file_name,
-                                        list: stc.package_info.build_modules_list,
                                         to: folder_url,
                                         option: project_export_option
                                     )

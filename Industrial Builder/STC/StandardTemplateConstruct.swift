@@ -13,6 +13,7 @@ import IndustrialKit
 
 @MainActor public class StandardTemplateConstruct: ObservableObject
 {
+    // MARK: - Document handling
     @Published var package_info = STCPackageInfo()
     
     @Published var entities_loaded = false
@@ -50,6 +51,7 @@ import IndustrialKit
         }
     }
     
+    // MARK: - Enttities loading
     func load_package_entities(document: STCDocument, _ completion: @escaping () -> Void = {})
     {
         Task
@@ -253,8 +255,7 @@ import IndustrialKit
         }
     }
     
-    // MARK: - Components handling
-    // Imported files
+    // MARK: - Components
     @Published var image_items = [ImageItem]()
     public var image_item_names: [String] { image_items.map { $0.name } }
     
@@ -265,7 +266,7 @@ import IndustrialKit
     @Published var entity_items = [EntityItem]()
     public var entity_item_names: [String] { entity_items.map { $0.name } }
     
-    // MARK: - Modules handling
+    // MARK: - Modules
     // Robot modules
     @Published var robot_modules = [RobotModule]()
     public var robot_module_names: [String] { robot_modules.map { $0.name } }
@@ -282,6 +283,94 @@ import IndustrialKit
     public var any_modules_avaliable: Bool
     {
         return !(robot_modules.isEmpty && tool_modules.isEmpty && part_modules.isEmpty && changer_modules.isEmpty)
+    }
+    
+    // MARK: Functions
+    public func make_robot_module(
+        _ name: String,
+        description: String = String(),
+        
+        entity_file_name: String = String(),
+        
+		model_controller_code: String = String(),
+		connector_code: String = String(),
+        
+		translator_code: String = String()
+    )
+    {
+        robot_modules.append(
+            RobotModule(
+                new_name: unique_name(for: name, in: robot_module_names),
+                description: description,
+                
+                entity_file_name: entity_file_name,
+                
+                model_controller_code: model_controller_code,
+                connector_code: connector_code
+                
+                //translator_code: translator_code
+            )
+        )
+    }
+    
+    public func make_tool_module(
+        _ name: String,
+        description: String = String(),
+        
+        entity_file_name: String = String(),
+        
+        model_controller_code: String = String(),
+        connector_code: String = String(),
+        
+        translator_code: String = String()
+    )
+    {
+        tool_modules.append(
+            ToolModule(
+                new_name: unique_name(for: name, in: tool_module_names),
+                description: description,
+                
+                entity_file_name: entity_file_name,
+                
+                model_controller_code: model_controller_code,
+                connector_code: connector_code
+                
+                //translator_code: translator_code
+            )
+        )
+    }
+    
+    public func make_part_module(
+        _ name: String,
+        description: String = String(),
+        
+        entity_file_name: String = String()
+    )
+    {
+        part_modules.append(
+            PartModule(
+                new_name: name,
+                description: description,
+                
+                entity_file_name: entity_file_name
+            )
+        )
+    }
+    
+    public func make_changer_module(
+        _ name: String,
+        description: String = String(),
+        
+        changer_function_code: String = String()
+    )
+    {
+        changer_modules.append(
+            ChangerModule(
+                name: name,
+                description: description,
+                changer_function_code: changer_function_code
+            )
+        )
     }
     
     // MARK: - UI Info
@@ -370,33 +459,6 @@ import IndustrialKit
         }
     }
     
-    // Makes a Swift package project with IndustrialKit framework import (from file)
-    public func make_simple_app(name: String, data: String, to url: URL)
-    {
-        remove_file(at: url.appendingPathComponent(name)) // Remove empty project target file
-        
-        make_files(
-            by: app_package_pattern(
-                name: URL(fileURLWithPath: name).deletingPathExtension().lastPathComponent,
-                data: data
-            ),
-            to: url
-        )
-        
-        /*internal_files_store(["MakeIndustrialApp.command"], to: url)
-        
-        #if os(macOS)
-        do
-        {
-            try perform_terminal_command("cd '\(url.path)' && ./ListingToProject.command --clear '\(file_name)'")
-        }
-        catch
-        {
-            
-        }
-        #endif*/
-    }
-    
     private func remove_file(at url: URL)
     {
         guard url.startAccessingSecurityScopedResource() else { return }
@@ -455,9 +517,14 @@ import IndustrialKit
         }
     }
     
-    // MARK: - Export Modules
+    // MARK: - Module Export
     // Builds modules in separated files.
-    public func export_modules(list: BuildModulesList, to folder_url: URL, option: ModuleExportOption)
+    public func export_modules(to folder_url: URL, option: ModuleExportOption)
+    {
+        export_modules(list: package_info.build_modules_list, to: folder_url, option: option)
+    }
+    
+    private func export_modules(list: BuildModulesList, to folder_url: URL, option: ModuleExportOption)
     {
         // No-build options
         if option == .internal_modules { make_internal_modules(list: list, to: folder_url); return }
@@ -484,7 +551,7 @@ import IndustrialKit
             {
                 self.build_info = "Building modules files"
             }
-            self.build_modules_files(list: list, to: folder_url, option: option)
+            self.build_module_files(list: list, to: folder_url, option: option)
             
             folder_url.stopAccessingSecurityScopedResource()
             
@@ -504,7 +571,7 @@ import IndustrialKit
         }
     }
     
-    private func build_modules_files(list: BuildModulesList, to folder_url: URL, option: ModuleExportOption)
+    private func build_module_files(list: BuildModulesList, to folder_url: URL, option: ModuleExportOption)
     {
         // Store compilation kit for external modules build
         internal_files_store(
@@ -803,9 +870,45 @@ import IndustrialKit
         #endif
     }
     
-    // MARK: - Build Industrial App
+    // MARK: - Industrial App Build
+    // Makes a Swift package project with IndustrialKit framework import (from file)
+    public func make_simple_app(name: String, data: String, to url: URL)
+    {
+        remove_file(at: url.appendingPathComponent(name)) // Remove empty project target file
+        
+        make_files(
+            by: app_package_pattern(
+                name: URL(fileURLWithPath: name).deletingPathExtension().lastPathComponent,
+                data: data
+            ),
+            to: url
+        )
+        
+        /*internal_files_store(["MakeIndustrialApp.command"], to: url)
+        
+        #if os(macOS)
+        do
+        {
+            try perform_terminal_command("cd '\(url.path)' && ./ListingToProject.command --clear '\(file_name)'")
+        }
+        catch
+        {
+            
+        }
+        #endif*/
+    }
+    
     // Builds application project to compile with internal modules.
-    public func make_industrial_project(
+    public func make_industrial_app_project(
+        name: String,
+        to folder_url: URL,
+        option: ProjectExportOption
+    )
+    {
+        make_industrial_app_project(name: name, list: package_info.build_modules_list, to: folder_url, option: option)
+    }
+    
+    private func make_industrial_app_project(
         name: String,
         list: BuildModulesList,
         to folder_url: URL,
@@ -848,7 +951,7 @@ import IndustrialKit
         }
     }
     
-    //MARK: Internal Modules Packaging
+    // MARK: Internal Modules Packaging
     public func make_internal_modules(list: BuildModulesList, to folder_url: URL, separate_assets: Bool = false)
     {
         guard !list.is_empty else { return }
@@ -1004,7 +1107,7 @@ import IndustrialKit
         }
     }
     
-    // MARK: Build module file
+    // MARK: Module file build
     private func make_internal_module_file(module: IndustrialModule, to folder_url: URL, separate_assets: Bool = false)
     {
         do
@@ -1159,37 +1262,21 @@ import IndustrialKit
         func make_assets_folder(url: URL) throws
         {
             guard let entity_file_name =
-                (module as? RobotModule)?.entity_file_name ??
-                (module as? ToolModule)?.entity_file_name ??
-                (module as? PartModule)?.entity_file_name
-            else { return }
-            
-            guard let entity_file_item =
-                entity_items.first(where: { $0.name == entity_file_name })
-            else { return }
-            
-            guard let scene_files = entities_wrapper?.fileWrappers else { return }
+                    (module as? RobotModule)?.entity_file_name ??
+                    (module as? ToolModule)?.entity_file_name ??
+                    (module as? PartModule)?.entity_file_name,
+                  let entity_file_item = entity_items.first(where: { $0.name == entity_file_name }),
+                  let source_url = entity_file_item.source_url
+                    else { return }
             
             let destination_url = url.appendingPathComponent("\(module.name).\(module.file_extension_name).Scene.usdz")
             
-            if let source_url = entity_file_item.source_url
+            if FileManager.default.fileExists(atPath: destination_url.path)
             {
-                try FileManager.default.copyItem(at: source_url, to: destination_url) // External imported
+                try FileManager.default.removeItem(at: destination_url)
             }
-            else
-            {
-                let wrapper_key = entity_file_item.name.hasSuffix(".usdz") ? entity_file_item.name : entity_file_item.name + ".usdz"
-                
-                if let wrapper = scene_files[wrapper_key],
-                   let data = wrapper.regularFileContents
-                {
-                    try data.write(to: destination_url) // From STC package
-                }
-                else
-                {
-                    //print("Warning: entity \(entity_file_item.name) not found in Assets and has no source_url")
-                }
-            }
+            
+            try FileManager.default.copyItem(at: source_url, to: destination_url)
         }
         
         func make_module_folder(_ folder_name: String, module_url: URL, module_name: String) throws -> URL

@@ -9,7 +9,10 @@ import SwiftUI
 
 struct ContentView: View
 {
+    @AppStorage("InspectorPresented") private var inspector_presented: Bool = false
+    
     @Binding var document: STCDocument
+    
     let document_url: URL?
     
     @State var first_loaded = true
