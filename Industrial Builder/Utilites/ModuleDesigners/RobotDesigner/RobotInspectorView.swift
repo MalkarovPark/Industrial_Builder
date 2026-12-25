@@ -255,7 +255,7 @@ struct RobotInspectorView: View
                     }
                 }
                 
-                InspectorItem(label: "Working Area Shift", is_expanded: false)
+                InspectorItem(label: "Working Area Shift (mm)", is_expanded: false)
                 {
                     let origin_shift = Binding(
                         get:
@@ -272,7 +272,7 @@ struct RobotInspectorView: View
                             }
                     )
                     
-                    PositionView(location: origin_shift, with_steppers: true)
+                    PositionView(location: origin_shift, with_steppers: true, location_label: nil)
                 }
                 
                 InspectorItem(label: "Working Area Position", is_expanded: false)
