@@ -28,7 +28,9 @@ struct ToolModelView: View
     @State private var scene_camera = PerspectiveCamera()
     #endif
     
-    //@State private var scene_content: RealityViewContent?
+    #if os(visionOS)
+    @AppStorage("InspectorPresented") private var inspector_presented: Bool = false // ?
+    #endif
     
     var body: some View
     {
@@ -99,6 +101,14 @@ struct ToolModelView: View
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5)
         {
             workspace.focus(on: previewed_tool.model_entity)
+        }
+        #endif
+        
+        #if os(visionOS)
+        inspector_presented.toggle() // ?
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1)
+        {
+            inspector_presented.toggle()
         }
         #endif
     }

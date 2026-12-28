@@ -30,6 +30,10 @@ struct RobotModelView: View
     @State private var scene_camera = PerspectiveCamera()
     #endif
     
+    #if os(visionOS)
+    @AppStorage("InspectorPresented") private var inspector_presented: Bool = false // ?
+    #endif
+    
     var body: some View
     {
         ZStack
@@ -142,6 +146,14 @@ struct RobotModelView: View
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5)
         {
             workspace.focus(on: previewed_robot.model_entity)
+        }
+        #endif
+        
+        #if os(visionOS)
+        inspector_presented.toggle() // ?
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1)
+        {
+            inspector_presented.toggle()
         }
         #endif
     }
